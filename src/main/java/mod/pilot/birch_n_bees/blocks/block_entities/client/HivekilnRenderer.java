@@ -1,19 +1,34 @@
 package mod.pilot.birch_n_bees.blocks.block_entities.client;
 
+import com.geckolib.GeckoLibConstants;
+import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.GeoBlockRenderer;
 import com.geckolib.renderer.base.*;
+import com.geckolib.renderer.layer.GeoRenderLayer;
+import com.geckolib.renderer.layer.builtin.BlockAndItemGeoLayer;
+import com.geckolib.util.RenderUtil;
 import com.google.common.reflect.TypeToken;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.datafixers.util.Either;
 import mod.pilot.birch_n_bees.ABOBAB;
 import mod.pilot.birch_n_bees.blocks.BirchBlocks;
 import mod.pilot.birch_n_bees.blocks.block_entities.HivekilnBlockEntity;
 import mod.pilot.birch_n_bees.blocks.unique.HivekilnBlock;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockModelRenderState;
+import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
@@ -24,12 +39,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+import java.util.function.BiConsumer;
+
 public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, HivekilnRenderer.RenderState> {
     public static final DataTicket<Integer> FUEL = DataTicket.create("hivekiln_fuel", new TypeToken<>() {});
 
     public final ItemModelResolver itemModelResolver;
     public HivekilnRenderer(BlockEntityRendererProvider.Context context) {
         super(context, new Model());
+        withRenderLayer(new HeldItemRenderLayer<>(context, this));
         itemModelResolver = context.itemModelResolver();
     }
 
@@ -46,6 +65,12 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
         BlockState bState = animatable.getLevel().getBlockState(animatable.getBlockPos());
         if (bState.is(BirchBlocks.HIVEKILN)) renderState.addGeckolibData(FUEL, bState.getValue(HivekilnBlock.FUEL));
     }
+
+    @Override
+    public @NonNull RenderState createRenderState() {
+        return new RenderState();
+    }
+
     public static class RenderState extends BlockEntityRenderState{
         public ItemStackRenderState itemRenderState;
         public ItemStack itemStack;
@@ -82,10 +107,79 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
                                 .skipChildrenRender(true);
                     }
                 }
-
             });
         } else snapshots.get("fuel_pile").ifPresent(
                 (f) -> f.skipRender(true).skipChildrenRender(true));
+    }
+
+    public static final String HIVE_BASE_BONE = "hive_base";
+    public static class HeldItemRenderLayer<O> extends GeoRenderLayer<HivekilnBlockEntity, O, RenderState> {
+        public static DataTicket<RenderData> HELD_ITEM_TICKET = DataTicket.create("held_item", new TypeToken<>(){});
+        public static final DataTicket<List<RenderData>> CONTENTS = DataTicket.create("blockanditemgeolayer_contents_but_upported_because_it_wont_work_with_blockentities", new TypeToken<>() {});
+        protected ItemModelResolver itemModelResolver;
+        protected BlockModelResolver blockModelResolver;
+        public HeldItemRenderLayer(BlockEntityRendererProvider.Context context,
+                                   GeoRenderer<HivekilnBlockEntity, O, RenderState> renderer) {
+            super(renderer);
+
+            this.itemModelResolver = context.itemModelResolver();
+            this.blockModelResolver = context.blockModelResolver();
+        }
+
+
+        //I might? need to update the contents data ticket thingy here but we might be okay?
+        @Override
+        public void addRenderData(HivekilnBlockEntity animatable, @Nullable O relatedObject,
+                                  RenderState renderState, float partialTick) {
+            renderState.addGeckolibData(HELD_ITEM_TICKET, RenderData.item(HIVE_BASE_BONE,
+                    ItemDisplayContext.FIXED,
+                    RenderUtil.createRenderStateForItem(
+                            animatable.heldStack, itemModelResolver, ItemDisplayContext.FIXED
+                    )));
+        }
+
+        @Override
+        public void addPerBoneRender(RenderPassInfo<RenderState> renderPassInfo,
+                                     BiConsumer<GeoBone, PerBoneRender<RenderState>> consumer) {
+            if (!renderPassInfo.willRender())
+                return;
+
+            final RenderState renderState = renderPassInfo.renderState();
+            final BakedGeoModel model = renderPassInfo.model();
+
+            //Up-porting ItemInHandGeoLayer code and modifying as needed.
+            // We don't need a for loop, we only render once
+            if (renderState.hasGeckolibData(HELD_ITEM_TICKET)){
+                RenderData itemData = renderState.getGeckolibData(HELD_ITEM_TICKET);
+                if (itemData != null){
+                    model.getBone(itemData.boneName())
+                            .ifPresentOrElse(bone -> {
+                                ItemStackRenderState modelState = itemData.modelState();
+                                if (!modelState.isEmpty()) {
+                                    System.out.println("STOPPP HE'S MOLESTING ME!@!!!!");
+                                    consumer.accept(bone,
+                                            (renderPassInfo1, bone2, renderTasks) ->
+                                                    submitItemStackRender(renderPassInfo1.poseStack(),
+                                                            renderState.itemRenderState, renderTasks, renderPassInfo.packedLight()));
+                                }
+                            }, () -> GeckoLibConstants.LOGGER.error(
+                                    "Unable to find bone for HeldItemRenderLayer: {}, skipping",
+                                    itemData.boneName()));
+                }
+            }
+        }
+
+        //I dont gaf about rendering blocks so this has been lobotomized.
+        public record RenderData(String boneName, ItemDisplayContext displayContext, ItemStackRenderState modelState) {
+            public static RenderData item(String boneName, ItemDisplayContext displayContext, ItemStackRenderState modelState) {
+                return new RenderData(boneName, displayContext, modelState);
+            }
+        }
+
+        protected void submitItemStackRender(PoseStack poseStack, ItemStackRenderState stackState, SubmitNodeCollector renderTasks, int packedLight) {
+            stackState.submit(poseStack, renderTasks, packedLight, OverlayTexture.NO_OVERLAY, 0);
+        }
+
     }
 
     public static class Model extends GeoModel<HivekilnBlockEntity>{

@@ -263,7 +263,7 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
             bus.post(new RegisterRecipesEvent());
         }
 
-        @OnlyIn(Dist.DEDICATED_SERVER)
+        //@OnlyIn(Dist.DEDICATED_SERVER)
         public record RecipeInstance(LazyAccessor<ItemStack> base, int duration, LazyAccessor<ItemStack> result){
             public ItemStack grabRecipeAmountIfPossible(ItemStack from){
                 if (validForRecipe(from)) return from.split(base.get().count());

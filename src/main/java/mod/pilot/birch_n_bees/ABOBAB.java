@@ -3,6 +3,7 @@ package mod.pilot.birch_n_bees;
 import com.mojang.serialization.MapCodec;
 import mod.pilot.birch_n_bees.achievements.BirchCriteriaRegistries;
 import mod.pilot.birch_n_bees.blocks.BirchBlocks;
+import mod.pilot.birch_n_bees.blocks.block_entities.HivekilnBlockEntity;
 import mod.pilot.birch_n_bees.effects.BirchEffects;
 import mod.pilot.birch_n_bees.entity.BirchEntities;
 import mod.pilot.birch_n_bees.entity.mob.BloomingRemainsEntity;
@@ -45,6 +46,7 @@ public class ABOBAB {
         BirchCriteriaRegistries.TRIGGERS.register(modEventBus);
 
         InWorldCookingManager.init(modEventBus);
+        HivekilnBlockEntity.RecipeHub.init(modEventBus);
         BloomingRemainsEntity.FlowerManager.init(Config.SERVER);
 
         /*AilmentManager.init(modEventBus);
