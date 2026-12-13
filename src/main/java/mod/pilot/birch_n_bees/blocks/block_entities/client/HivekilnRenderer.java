@@ -15,6 +15,7 @@ import com.geckolib.util.RenderUtil;
 import com.google.common.reflect.TypeToken;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Either;
+import com.mojang.math.Axis;
 import mod.pilot.birch_n_bees.ABOBAB;
 import mod.pilot.birch_n_bees.blocks.BirchBlocks;
 import mod.pilot.birch_n_bees.blocks.block_entities.HivekilnBlockEntity;
@@ -115,7 +116,6 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
     public static final String HIVE_BASE_BONE = "hive_base";
     public static class HeldItemRenderLayer<O> extends GeoRenderLayer<HivekilnBlockEntity, O, RenderState> {
         public static DataTicket<RenderData> HELD_ITEM_TICKET = DataTicket.create("held_item", new TypeToken<>(){});
-        public static final DataTicket<List<RenderData>> CONTENTS = DataTicket.create("blockanditemgeolayer_contents_but_upported_because_it_wont_work_with_blockentities", new TypeToken<>() {});
         protected ItemModelResolver itemModelResolver;
         protected BlockModelResolver blockModelResolver;
         public HeldItemRenderLayer(BlockEntityRendererProvider.Context context,
@@ -156,11 +156,36 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
                             .ifPresentOrElse(bone -> {
                                 ItemStackRenderState modelState = itemData.modelState();
                                 if (!modelState.isEmpty()) {
-                                    System.out.println("STOPPP HE'S MOLESTING ME!@!!!!");
                                     consumer.accept(bone,
-                                            (renderPassInfo1, bone2, renderTasks) ->
-                                                    submitItemStackRender(renderPassInfo1.poseStack(),
-                                                            renderState.itemRenderState, renderTasks, renderPassInfo.packedLight()));
+                                            (renderPassInfo1, bone2, renderTasks) -> {
+                                        PoseStack poseStack = renderPassInfo1.poseStack();
+                                        poseStack.pushPose();
+                                        poseStack.scale(0.75f, 0.75f, 0.75f);
+                                        float rotX = 90, rotZ = 0, rotY = 0;
+                                        if (renderState.hasGeckolibData(FUEL)) {
+                                            final int fuel = renderState.getGeckolibData(FUEL);
+                                            int fuelLevel = (fuel + 15) / 16;
+                                            if (fuelLevel > 0) {
+                                                rotX -= 12.5f;
+                                                rotZ = 2.5f;
+                                                rotY = 25f;
+                                                poseStack.translate(0, -0.0625f, 0);
+                                            }
+                                            if (fuelLevel > 1) {
+                                                rotX -= 15f;
+                                                rotY = 2.5f;
+                                                rotZ += 2.5f;
+                                                poseStack.translate(0, 0.125f, -0.125f);
+                                            }
+                                            if (fuelLevel > 2) poseStack.translate(0, 0.125f, 0);
+                                            poseStack.mulPose(Axis.ZP.rotationDegrees(rotZ));
+                                            poseStack.mulPose(Axis.YP.rotationDegrees(rotY));
+                                        }
+                                        poseStack.mulPose(Axis.XP.rotationDegrees(rotX));
+                                        submitItemStackRender(poseStack, renderState.itemRenderState,
+                                                renderTasks, renderPassInfo.packedLight());
+                                        poseStack.popPose();
+                                    });
                                 }
                             }, () -> GeckoLibConstants.LOGGER.error(
                                     "Unable to find bone for HeldItemRenderLayer: {}, skipping",
