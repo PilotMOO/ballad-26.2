@@ -1,7 +1,6 @@
 package mod.pilot.birch_n_bees.blocks.block_entities.client;
 
 import com.geckolib.GeckoLibConstants;
-import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.cache.model.GeoBone;
@@ -10,23 +9,18 @@ import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.GeoBlockRenderer;
 import com.geckolib.renderer.base.*;
 import com.geckolib.renderer.layer.GeoRenderLayer;
-import com.geckolib.renderer.layer.builtin.BlockAndItemGeoLayer;
 import com.geckolib.util.RenderUtil;
 import com.google.common.reflect.TypeToken;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.datafixers.util.Either;
 import com.mojang.math.Axis;
 import mod.pilot.birch_n_bees.ABOBAB;
 import mod.pilot.birch_n_bees.blocks.BirchBlocks;
 import mod.pilot.birch_n_bees.blocks.block_entities.HivekilnBlockEntity;
 import mod.pilot.birch_n_bees.blocks.unique.HivekilnBlock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -40,11 +34,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.function.BiConsumer;
 
 public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, HivekilnRenderer.RenderState> {
     public static final DataTicket<Integer> FUEL = DataTicket.create("hivekiln_fuel", new TypeToken<>() {});
+    public static final DataTicket<Boolean> LIT = DataTicket.create("hivekiln_lit", new TypeToken<>() {});
 
     public final ItemModelResolver itemModelResolver;
     public HivekilnRenderer(BlockEntityRendererProvider.Context context) {
@@ -64,7 +58,10 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
         renderState.facing = animatable.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
         renderState.random = animatable.getLevel().getRandom();
         BlockState bState = animatable.getLevel().getBlockState(animatable.getBlockPos());
-        if (bState.is(BirchBlocks.HIVEKILN)) renderState.addGeckolibData(FUEL, bState.getValue(HivekilnBlock.FUEL));
+        if (bState.is(BirchBlocks.HIVEKILN)) {
+            renderState.addGeckolibData(FUEL, bState.getValue(HivekilnBlock.FUEL));
+            renderState.addGeckolibData(LIT, bState.getValue(HivekilnBlock.LIT));
+        }
     }
 
     @Override
@@ -210,8 +207,10 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
     public static class Model extends GeoModel<HivekilnBlockEntity>{
         public static final Identifier MODEL = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
                 "block/hivekiln/new");
-        public static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
+        public static final Identifier NEW_TEXTURE = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
                 "textures/block/hivekiln/new.png");
+        public static final Identifier RUNNING_TEXTURE = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
+                "textures/block/hivekiln/running.png");
         public static final Identifier ANIMATION = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
                 "block/hivekiln");
 
@@ -222,7 +221,7 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
 
         @Override
         public Identifier getTextureResource(GeoRenderState renderState) {
-            return TEXTURE;
+            return Boolean.TRUE.equals(renderState.getGeckolibData(LIT)) ? RUNNING_TEXTURE : NEW_TEXTURE;
         }
 
         @Override
