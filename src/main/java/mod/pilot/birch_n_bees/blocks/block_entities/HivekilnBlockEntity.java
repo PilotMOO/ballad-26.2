@@ -7,6 +7,7 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
 import mod.pilot.birch_n_bees.blocks.BirchBlocks;
+import mod.pilot.birch_n_bees.blocks.block_entities.client.HivekilnRenderer;
 import mod.pilot.birch_n_bees.blocks.unique.HivekilnBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -66,6 +67,14 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
         getLevel().playLocalSound(worldPosition, SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS,
                 1.25f, 1.25f, false);
     }
+    public void setShake(int i){setShake(i, true);}
+    public void setShake(int i, boolean overcorrect){
+        if (overcorrect) i += (HivekilnRenderer.shakeScalar - (i % (HivekilnRenderer.shakeScalar * 2))) + HivekilnRenderer.shakeScalar;
+        shake = i;
+        //if (i != 0) lastShake = -1;
+    }
+    public int shake = 0;
+    public int lastShake = -1;
 
     public static AABB
             COLLECTION_NORTH = computeCollectionAreaByDirection(Direction.NORTH),
@@ -185,6 +194,7 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
             else entity.animateClose();
             entity.clientOpenFlag = flag;
         }
+        if (entity.shake > 0) entity.lastShake = entity.shake--;
     }
 
     public void updateItemStack(ItemStack stack, ServerLevel level, @Nullable LivingEntity entity) {
@@ -305,6 +315,11 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
                     () -> new ItemStack(Items.HONEYCOMB),
                     600,
                     () -> new ItemStack(Items.GOLD_INGOT)
+            );
+            event.register(
+                    () -> new ItemStack(Items.RAW_COPPER),
+                    600,
+                    () -> new ItemStack(Items.COPPER_BOOTS)
             );
         }
     }

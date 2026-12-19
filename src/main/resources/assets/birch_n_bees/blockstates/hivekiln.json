@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "birch_n_bees:block/empty"
+      "model": "birch_n_bees:block/hivekiln"
     }
   }
 }

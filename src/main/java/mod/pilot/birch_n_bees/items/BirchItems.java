@@ -217,6 +217,16 @@ public class BirchItems {
 
     public static final DeferredItem<BlockItem> WILDFLOWER_BASKET = ITEMS.registerSimpleBlockItem(BirchBlocks.WILDFLOWER_BASKET);
 
+    public static final DeferredItem<BlockItem> HIVEKILN = ITEMS.registerItem("hivekiln",
+            props -> new BlockItem(BirchBlocks.HIVEKILN.get(), props){
+                @Override
+                public void appendHoverText(ItemStack itemStack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
+                    builder.accept(Component.translatable("block.birch_n_bees.hivekiln.description"));
+                    super.appendHoverText(itemStack, context, display, builder, tooltipFlag);
+                }
+            },
+            () -> new Item.Properties().useBlockDescriptionPrefix());
+
     public static final DeferredItem<Item> CHARRED_BEEF = ITEMS.registerItem("charred_beef",
             (properties) -> new Item(
                     properties.stacksTo(8)

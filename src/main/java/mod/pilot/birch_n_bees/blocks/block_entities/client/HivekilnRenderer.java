@@ -57,6 +57,8 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
                 animatable.getLevel(), null, (renderState.seed = (int)animatable.getBlockPos().asLong()));
         renderState.facing = animatable.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
         renderState.random = animatable.getLevel().getRandom();
+        renderState.shake = animatable.shake;
+        renderState.lastShake = animatable.lastShake;
         BlockState bState = animatable.getLevel().getBlockState(animatable.getBlockPos());
         if (bState.is(BirchBlocks.HIVEKILN)) {
             renderState.addGeckolibData(FUEL, bState.getValue(HivekilnBlock.FUEL));
@@ -73,8 +75,10 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
         public ItemStackRenderState itemRenderState;
         public ItemStack itemStack;
         public Direction facing;
-        int seed;
-        RandomSource random;
+        public int seed;
+        public RandomSource random;
+        public int shake = 0;
+        public int lastShake = 0;
         public RenderState() {
             itemRenderState = new ItemStackRenderState();
             itemStack = ItemStack.EMPTY;
@@ -82,9 +86,29 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
         }
     }
 
+    public static final int shakeScalar = 2;
+    private static float getRotForShakeValue(int shake){
+        int scalar = shake / shakeScalar;
+        float rot = 2.5f, max = (rot * scalar) * (((scalar % 2) * 2) - 1);
+        int cycle = shake % (shakeScalar * 2);
+        return max + (((-max) - max) * (cycle / (shakeScalar * 4f)));
+    }
+    private static float lerpBetween(float a, float b, float partial){
+        return a + ((b - a) * partial);
+    }
+
     @Override
     public void adjustModelBonesForRender(RenderPassInfo<RenderState> renderPassInfo, BoneSnapshots snapshots) {
         RenderState renderState = renderPassInfo.renderState();
+        if (renderState.shake > 0){
+            snapshots.get("kiln").ifPresent(kilnBone ->
+                    kilnBone.setRotY((float)Math.toRadians(
+                            lerpBetween(
+                                    renderState.lastShake == -1 ? 0f : getRotForShakeValue(renderState.lastShake),
+                                    getRotForShakeValue(renderState.shake),
+                                    renderState.getPartialTick())))
+            );
+        }
         if (renderState.hasGeckolibData(FUEL)) {
             final int fuel = renderState.getGeckolibData(FUEL);
             snapshots.get("fuel_pile").ifPresent((fuelLayerBone) ->{

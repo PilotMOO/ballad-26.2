@@ -2,9 +2,14 @@ package mod.pilot.birch_n_bees.blocks.unique;
 
 import com.mojang.serialization.MapCodec;
 import mod.pilot.birch_n_bees.blocks.block_entities.HivekilnBlockEntity;
+import mod.pilot.birch_n_bees.util.BirchTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -27,8 +32,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.common.ItemAbilities;
-import net.neoforged.neoforge.common.ItemAbility;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -59,42 +62,135 @@ public class HivekilnBlock extends HorizontalDirectionalBlock implements EntityB
         builder.add(FACING, BlockStateProperties.WATERLOGGED, OPEN, FUEL, LIT);
     }
 
+    private static final int shakeDuration = 8;
+    void denyWithShake(Level level, BlockPos bPos){
+        if (level.isClientSide() && level.getBlockEntity(bPos) instanceof HivekilnBlockEntity hivekiln){
+            hivekiln.setShake(shakeDuration);
+            level.playLocalSound(bPos, SoundEvents.DYE_USE, SoundSource.BLOCKS, 0.5f, 0.75f, false);
+        }
+    }
     //ACTUAL LOGIC
     @Override
     protected InteractionResult useItemOn(ItemStack itemStack, BlockState state, Level level,
                                           BlockPos pos, Player player, InteractionHand hand,
                                           BlockHitResult hitResult) {
-        if (/*!level.isClientSide() &&*/ player.isSecondaryUseActive()
-                && !state.getValue(LIT)) {
-            level.setBlock(pos, state.setValue(OPEN, !state.getValue(OPEN)), 3);
-            return InteractionResult.SUCCESS_SERVER;
+        if (player.isSecondaryUseActive()) {
+            if (state.getValue(LIT)){
+                player.sendOverlayMessage(Component.translatable("birch_n_bees.message.hivekiln_too_hot_to_open"));
+                if (level instanceof ServerLevel server) player.hurtServer(server, player.damageSources().onFire(), 1);
+            }
+            else {
+                level.setBlock(pos, state.setValue(OPEN, !state.getValue(OPEN)), 3);
+                return InteractionResult.SUCCESS;
+            }
+        }
+        if (itemStack.is(BirchTags.Items.CAN_IGNITE)){
+            if (level.getBlockEntity(pos) instanceof HivekilnBlockEntity hivekiln){
+                if (state.getValue(BlockStateProperties.WATERLOGGED) || level.isRainingAt(pos)){
+                    player.sendOverlayMessage(Component.translatable("birch_n_bees.message.hivekiln_wet"));
+                    denyWithShake(level, pos);
+                    return InteractionResult.SUCCESS;
+                }
+                if (hivekiln.heldStack.isEmpty()) {
+                    player.sendOverlayMessage(Component.translatable("birch_n_bees.message.hivekiln_nothing_to_cook"));
+                    denyWithShake(level, pos);
+                    return InteractionResult.SUCCESS;
+                }
+                if (state.getValue(FUEL) < MAX_FUEL){
+                    player.sendOverlayMessage(
+                            Component.translatable("birch_n_bees.message.hivekiln_not_enough_fuel")
+                                    .append(Component.translatable("birch_n_bees.message.hivekiln_fuel_format1")
+                                            .append(state.getValue(FUEL).toString())
+                                            .append(Component.translatable("birch_n_bees.message.hivekiln_fuel_format2"))
+                                            .append(String.valueOf(MAX_FUEL))
+                                            .append(Component.translatable("birch_n_bees.message.hivekiln_fuel_format3")))
+                    );
+                    denyWithShake(level, pos);
+                    return InteractionResult.SUCCESS;
+                }
+                if (state.getValue(OPEN)){
+                    player.sendOverlayMessage(Component.translatable("birch_n_bees.message.hivekiln_close_first"));
+                    denyWithShake(level, pos);
+                    return InteractionResult.SUCCESS;
+                }
+                if (state.is(this) && !state.getValue(LIT)){
+                    if (level instanceof ServerLevel server){
+                        Direction facing = state.getValue(FACING);
+                        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+                        server.sendParticles(ParticleTypes.FLAME,
+                                x + 0.5 + (0.6 * facing.getStepX()),
+                                y + 0.2,
+                                z + 0.5 + (0.6 * facing.getStepZ()),
+                                6, 0.1d, 0.1d, 0.1d, 0.05d);
+                        server.sendParticles(ParticleTypes.SMOKE,
+                                x + 0.5 + (0.6 * facing.getStepX()),
+                                y + 0.25,
+                                z + 0.5 + (0.6 * facing.getStepZ()),
+                                4, 0.05d, 0.05d, 0.05d, 0.025d);
+                        server.playSound(null, x + 0.5, y + 0.5, z + 0.5,
+                                SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1.25f, 0.5f);
+                    }
+                    level.setBlock(pos, state.setValue(LIT, true), 3);
+                    if (!(itemStack.is(BirchTags.Items.CAN_IGNITE_NO_DAMAGE))) {
+                        if (itemStack.isDamageableItem()) itemStack.hurtAndBreak(1, player, hand);
+                        else itemStack.shrink(1);
+                    }
+                    return InteractionResult.CONSUME;
+                }
+            }
         }
         return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     @Override
-    public @Nullable BlockState getToolModifiedState(BlockState state, UseOnContext context, ItemAbility itemAbility, boolean simulate) {
-        if (itemAbility == ItemAbilities.FIRESTARTER_LIGHT){
-            BlockPos bPos = context.getClickedPos();
-            Level level = context.getLevel();
-            if (level.getBlockEntity(bPos) instanceof HivekilnBlockEntity hivekiln){
-                if (!hivekiln.heldStack.isEmpty()
-                        && state.is(this)
-                        && !(state.getValue(BlockStateProperties.WATERLOGGED))
-                        && !(state.getValue(OPEN)) && !state.getValue(LIT)
-                        && state.getValue(FUEL) >= MAX_FUEL){
-                    //ToDo: implement all of the cool badass effects when igniting
-                    return state.setValue(LIT, true);
-                }
-            }
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (!state.getValue(LIT)) return;
+
+        double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+        Direction facing = state.getValue(FACING);
+        int stepX = facing.getStepX(), stepZ = facing.getStepZ();
+        if (random.nextDouble() < 0.075d){
+            //Trap door smoke
+            int count = random.nextInt(1, 4);
+            for (int i = 0; i < count; i++) level.addParticle(ParticleTypes.SMOKE,
+                    x + (stepX != 0 ? -0.25d * stepX : -0.25 * stepZ),
+                    y + 0.6,
+                    z + (stepZ != 0 ? -0.25d * stepZ : 0.25 * stepX),
+                    random.nextGaussian() * 0.025,
+                    0.05 + (random.nextDouble() * 0.05),
+                    random.nextGaussian() * 0.025);
         }
-        return null;
+        if (random.nextDouble() < 0.15d){
+            //chimney smoke
+            int count = random.nextInt(2, 6);
+            for (int i = 0; i < count; i++) level.addParticle(ParticleTypes.LARGE_SMOKE,
+                    x + (stepX != 0 ? -0.2d * stepX : 0.6 * stepZ),
+                    y + 1.1,
+                    z + (stepZ != 0 ? -0.2d * stepZ : -0.6 * stepX),
+                    stepZ != 0 ? random.nextDouble() * 0.075 * stepZ : random.nextGaussian() * 0.05,
+                    0.05 + (random.nextDouble() * 0.075),
+                    stepX != 0 ? random.nextDouble() * -0.075 * stepX : random.nextGaussian() * 0.05);
+        }
+        if (random.nextDouble() < 0.025d){
+            //front face lava
+            int count = random.nextInt(2, 6);
+            for (int i = 0; i < count; i++) level.addParticle(ParticleTypes.LAVA,
+                    x + (stepX * 0.55d),
+                    y - 0.3d + (random.nextDouble() * 0.1),
+                    z + (stepZ * 0.55d),
+                    stepX == 0 ? random.nextGaussian() * 0.025 : random.nextDouble() * 0.025 * stepX,
+                    random.nextDouble() * 0.1,
+                    stepZ == 0 ? random.nextGaussian() * 0.025 : random.nextDouble() * 0.025 * stepZ);
+            level.playLocalSound(pos, SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS,
+                    0.75f + (random.nextFloat() * 0.75f), 0.75f + (random.nextFloat() * 0.25f), true);
+
+        }
+        super.animateTick(state, level, pos, random);
     }
 
     @Override
-    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        //ToDo: add random particles and sound
-        super.animateTick(state, level, pos, random);
+    public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
+        return state.getValue(LIT) ? 15 : 0;
     }
 
     //BLOCK ENTITY AND MISC LOGIC

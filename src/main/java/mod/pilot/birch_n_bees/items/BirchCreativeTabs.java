@@ -90,6 +90,8 @@ public class BirchCreativeTabs {
                         register.accept(BirchItems.SPLINTERING_SPAWN);
                         register.accept(BirchItems.NESTHEAD_SPAWN);
                         register.accept(BirchItems.BLOOMING_REMAINS_SPAWN);
+
+                        register.accept(BirchItems.HIVEKILN);
                     })
                     .build());
 }

@@ -48,6 +48,9 @@ public class BirchTags {
         public static final TagKey<Item> TOOL_RENDERSTATE_FOR_BASKET = tag("tool_renderstate_for_basket");
 
         public static final TagKey<Item> PASS_THE_TIME = tag("item_trigger_pass_the_time");
+
+        public static final TagKey<Item> CAN_IGNITE = tag("can_ignite");
+        public static final TagKey<Item> CAN_IGNITE_NO_DAMAGE = tag("can_ignite_no_damage");
     }
 
     public static class DamageTypes{

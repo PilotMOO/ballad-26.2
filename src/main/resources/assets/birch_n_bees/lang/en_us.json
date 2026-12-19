@@ -116,6 +116,9 @@
 
   "block.birch_n_bees.wildflower_basket": "Wildflower Basket",
 
+  "block.birch_n_bees.hivekiln": "§6Hivekiln",
+  "block.birch_n_bees.hivekiln.description": "You never get this item in survival cuz of how you build the hivekiln and and since the hivekiln model is actually and i dindt want to set up a proper item model and texture and tQY ywH YH yah if you wabt me to add a real item then you can bother me about it but otherwise i dotn gaf !!!!",
+
   "item.birch_n_bees.splintering_spawn": "Spawn Splintering",
   "item.birch_n_bees.nesthead_spawn": "Spawn Nesthead",
   "item.birch_n_bees.blooming_remains_spawn": "Spawn Blooming Remains",
@@ -147,6 +150,15 @@
   "birch_n_bees.message.nothing_to_cut": "§7You can't cut nothing!",
 
   "birch_n_bees.message.incorrect_tool_knife_warning": "§7You need a §6knife §7to harvest this! §6[Shift] §4to break §7if you are certain.",
+
+  "birch_n_bees.message.hivekiln_too_hot_to_open": "§6Hivekiln §7is §4TOO HOT §7to open!",
+  "birch_n_bees.message.hivekiln_not_enough_fuel": "§7Not enough §4FUEL",
+  "birch_n_bees.message.hivekiln_fuel_format1": " [",
+  "birch_n_bees.message.hivekiln_fuel_format2": "/",
+  "birch_n_bees.message.hivekiln_fuel_format3": "]!",
+  "birch_n_bees.message.hivekiln_nothing_to_cook": "§4No §7valid recipe found!",
+  "birch_n_bees.message.hivekiln_wet": "§7It's too §9WET §7 to light!",
+  "birch_n_bees.message.hivekiln_close_first": "§4CLOSE §7the §6Hivekiln §7before igniting!",
 
   "birch_n_bees.message.contraband": "§l§4[CONTRABAND SPOTTED: REQUESTING TERMINATION]",
 
