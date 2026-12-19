@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -83,6 +84,23 @@ public class HivekilnBlock extends HorizontalDirectionalBlock implements EntityB
                 level.setBlock(pos, state.setValue(OPEN, !state.getValue(OPEN)), 3);
                 return InteractionResult.SUCCESS;
             }
+        } else if (itemStack.isEmpty()
+                && !(level.isClientSide())
+                && level.getBlockEntity(pos) instanceof HivekilnBlockEntity hivekiln
+                && !(hivekiln.heldStack.isEmpty())
+                && !(state.getValue(LIT))
+                && state.getValue(OPEN)){
+            Direction facing = state.getValue(FACING);
+            int stepX = facing.getStepX(), stepZ = facing.getStepZ();
+            ItemEntity entity = new ItemEntity(level,
+                    pos.getX() + 0.5 + (stepX != 0 ? -0.175d * stepX : -0.175 * stepZ),
+                    pos.getY() + 1.1,
+                    pos.getZ() + 0.5 + (stepZ != 0 ? -0.175d * stepZ : 0.175 * stepX),
+                    hivekiln.heldStack.copy(), 0, 0.25, 0);
+            hivekiln.updateItemStack(ItemStack.EMPTY, (ServerLevel)level, null);
+            level.addFreshEntity(entity);
+            level.playSound(null, pos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 1f, 0.6f);
+            return InteractionResult.SUCCESS_SERVER;
         }
         if (itemStack.is(BirchTags.Items.CAN_IGNITE)){
             if (level.getBlockEntity(pos) instanceof HivekilnBlockEntity hivekiln){
