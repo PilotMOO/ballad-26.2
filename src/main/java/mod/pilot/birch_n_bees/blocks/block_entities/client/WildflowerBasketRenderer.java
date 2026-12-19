@@ -57,7 +57,12 @@ public class WildflowerBasketRenderer
             int renderAmount = ItemClusterRenderState.getRenderedAmount(state.itemStack.count());
 
             poseStack.pushPose();
-            poseStack.translate(tool ? 0.625 : 0.5,  tool ? 0.5 : 0.375, 0.5F);
+            Direction facing = state.facing;
+            poseStack.translate(
+                    0.5f - (tool ? 0.125 * facing.getStepX() : 0),
+                    tool ? 0.5f : 0.375f,
+                    0.5f - (tool ? 0.125 * facing.getStepZ() : 0)
+            );
             Direction direction = Direction.from2DDataValue(state.facing.get2DDataValue());
             float angle = -direction.toYRot();
             poseStack.mulPose(Axis.YP.rotationDegrees(angle));

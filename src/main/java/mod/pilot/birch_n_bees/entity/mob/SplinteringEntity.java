@@ -106,7 +106,11 @@ public class SplinteringEntity extends Monster implements GeoEntity {
 
     public int local_swell, oldSwell;
     public static final int maxSwell = 30;
-    
+
+    @Override
+    public void checkDespawn() {
+        super.checkDespawn();
+    }
 
     public void tick() {
         if (this.isAlive()) {
@@ -212,7 +216,7 @@ public class SplinteringEntity extends Monster implements GeoEntity {
 
     public static boolean splinteringSpawnCheck(EntityType<? extends Monster> entityType, ServerLevelAccessor level,
                                                 EntitySpawnReason spawnReason, BlockPos pos, RandomSource random){
-        return level.getBiome(pos).is(Tags.Biomes.IS_BIRCH_FOREST) && Monster.checkMonsterSpawnRules(entityType, level, spawnReason, pos, random);
+        return level.getDifficulty().getId() > 0 && level.getBiome(pos).is(Tags.Biomes.IS_BIRCH_FOREST) && Monster.checkMonsterSpawnRules(entityType, level, spawnReason, pos, random);
     }
 
     public static class SplinteringSwellGoal extends Goal {

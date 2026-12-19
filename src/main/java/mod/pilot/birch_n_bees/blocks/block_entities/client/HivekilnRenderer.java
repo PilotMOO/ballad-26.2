@@ -31,6 +31,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -39,6 +40,7 @@ import java.util.function.BiConsumer;
 public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, HivekilnRenderer.RenderState> {
     public static final DataTicket<Integer> FUEL = DataTicket.create("hivekiln_fuel", new TypeToken<>() {});
     public static final DataTicket<Boolean> LIT = DataTicket.create("hivekiln_lit", new TypeToken<>() {});
+    public static final DataTicket<Integer> BURNT = DataTicket.create("hivekiln_burnt", new TypeToken<>() {});
 
     public final ItemModelResolver itemModelResolver;
     public HivekilnRenderer(BlockEntityRendererProvider.Context context) {
@@ -63,6 +65,7 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
         if (bState.is(BirchBlocks.HIVEKILN)) {
             renderState.addGeckolibData(FUEL, bState.getValue(HivekilnBlock.FUEL));
             renderState.addGeckolibData(LIT, bState.getValue(HivekilnBlock.LIT));
+            renderState.addGeckolibData(BURNT, bState.getValue(HivekilnBlock.BURNT));
         }
     }
 
@@ -84,6 +87,11 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
             itemStack = ItemStack.EMPTY;
             facing = Direction.NORTH;
         }
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
     }
 
     public static final int shakeScalar = 2;
@@ -181,28 +189,39 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
                                             (renderPassInfo1, bone2, renderTasks) -> {
                                         PoseStack poseStack = renderPassInfo1.poseStack();
                                         poseStack.pushPose();
+                                        boolean burnt = (renderState.hasGeckolibData(BURNT)
+                                                && renderState.getGeckolibData(BURNT) == HivekilnBlock.MAX_BURNT);
                                         poseStack.scale(0.75f, 0.75f, 0.75f);
-                                        float rotX = 90, rotZ = 0, rotY = 0;
-                                        if (renderState.hasGeckolibData(FUEL)) {
-                                            final int fuel = renderState.getGeckolibData(FUEL);
-                                            int fuelLevel = (fuel + 15) / 16;
-                                            if (fuelLevel > 0) {
-                                                rotX -= 12.5f;
-                                                rotZ = 2.5f;
-                                                rotY = 25f;
-                                                poseStack.translate(0, -0.0625f, 0);
-                                            }
-                                            if (fuelLevel > 1) {
-                                                rotX -= 15f;
-                                                rotY = 2.5f;
-                                                rotZ += 2.5f;
-                                                poseStack.translate(0, 0.125f, -0.125f);
-                                            }
-                                            if (fuelLevel > 2) poseStack.translate(0, 0.125f, 0);
-                                            poseStack.mulPose(Axis.ZP.rotationDegrees(rotZ));
-                                            poseStack.mulPose(Axis.YP.rotationDegrees(rotY));
+                                        if (burnt){
+                                            poseStack.translate(-0.25f, -0.125f, 0.25f);
+                                            poseStack.mulPose(Axis.XP.rotationDegrees(-55f));
+                                            poseStack.mulPose(Axis.YP.rotationDegrees(-12.5f));
+                                            poseStack.mulPose(Axis.ZP.rotationDegrees(2.5f));
                                         }
-                                        poseStack.mulPose(Axis.XP.rotationDegrees(rotX));
+                                        else {
+                                            poseStack.translate(0, -0.25f, 0);
+                                            float rotX = 90, rotZ = 0, rotY = 0;
+                                            if (renderState.hasGeckolibData(FUEL)) {
+                                                final int fuel = renderState.getGeckolibData(FUEL);
+                                                int fuelLevel = (fuel + 15) / 16;
+                                                if (fuelLevel > 0) {
+                                                    rotX -= 12.5f;
+                                                    rotZ = 2.5f;
+                                                    rotY = 25f;
+                                                    poseStack.translate(0, 0.1875f, 0);
+                                                }
+                                                if (fuelLevel > 1) {
+                                                    rotX -= 15f;
+                                                    rotY = 2.5f;
+                                                    rotZ += 2.5f;
+                                                    poseStack.translate(0, 0.125f, -0.125f);
+                                                }
+                                                if (fuelLevel > 2) poseStack.translate(0, 0.125f, 0);
+                                                poseStack.mulPose(Axis.ZP.rotationDegrees(rotZ));
+                                                poseStack.mulPose(Axis.YP.rotationDegrees(rotY));
+                                            }
+                                            poseStack.mulPose(Axis.XP.rotationDegrees(rotX));
+                                        }
                                         submitItemStackRender(poseStack, renderState.itemRenderState,
                                                 renderTasks, renderPassInfo.packedLight());
                                         poseStack.popPose();
@@ -231,21 +250,36 @@ public class HivekilnRenderer extends GeoBlockRenderer<HivekilnBlockEntity, Hive
     public static class Model extends GeoModel<HivekilnBlockEntity>{
         public static final Identifier MODEL = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
                 "block/hivekiln/new");
+        public static final Identifier BURNT_MODEL = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
+                "block/hivekiln/burnt");
+
         public static final Identifier NEW_TEXTURE = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
                 "textures/block/hivekiln/new.png");
         public static final Identifier RUNNING_TEXTURE = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
                 "textures/block/hivekiln/running.png");
+        public static final Identifier USED_TEXTURE = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
+                "textures/block/hivekiln/used.png");
+        public static final Identifier BURNT_TEXTURE = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
+                "textures/block/hivekiln/burnt.png");
+
         public static final Identifier ANIMATION = Identifier.fromNamespaceAndPath(ABOBAB.MOD_ID,
                 "block/hivekiln");
 
         @Override
         public Identifier getModelResource(GeoRenderState renderState) {
-            return MODEL;
+            int burnt = 0;
+            if (renderState.hasGeckolibData(BURNT)) burnt = renderState.getGeckolibData(BURNT);
+            return burnt == HivekilnBlock.MAX_BURNT ? BURNT_MODEL : MODEL;
         }
 
         @Override
         public Identifier getTextureResource(GeoRenderState renderState) {
-            return Boolean.TRUE.equals(renderState.getGeckolibData(LIT)) ? RUNNING_TEXTURE : NEW_TEXTURE;
+            int burnt = 0;
+            if (renderState.hasGeckolibData(BURNT)) burnt = renderState.getGeckolibData(BURNT);
+            return Boolean.TRUE.equals(renderState.getGeckolibData(LIT)) ? RUNNING_TEXTURE
+                    : burnt == 0 ? NEW_TEXTURE
+                    : burnt == HivekilnBlock.MAX_BURNT ? BURNT_TEXTURE
+                    : USED_TEXTURE;
         }
 
         @Override

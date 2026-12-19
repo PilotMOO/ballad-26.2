@@ -323,7 +323,7 @@ public class BloomingRemainsEntity extends AbstractSkeleton implements GeoEntity
 
     public static boolean bloomingRemainsSpawnCheck(EntityType<? extends Monster> entityType, ServerLevelAccessor level,
                                              EntitySpawnReason spawnReason, BlockPos pos, RandomSource random){
-        return level.getBiome(pos).is(Tags.Biomes.IS_BIRCH_FOREST) && Monster.checkMonsterSpawnRules(entityType, level, spawnReason, pos, random);
+        return level.getDifficulty().getId() > 0 && level.getBiome(pos).is(Tags.Biomes.IS_BIRCH_FOREST) && Monster.checkMonsterSpawnRules(entityType, level, spawnReason, pos, random);
     }
 
     //GECKOLIB STUFF

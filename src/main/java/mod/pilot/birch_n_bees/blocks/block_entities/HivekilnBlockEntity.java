@@ -5,6 +5,7 @@ import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
 import com.geckolib.util.GeckoLibUtil;
 import mod.pilot.birch_n_bees.blocks.BirchBlocks;
 import mod.pilot.birch_n_bees.blocks.block_entities.client.HivekilnRenderer;
@@ -35,8 +36,6 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.IModBusEvent;
@@ -104,11 +103,11 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
     private static AABB computeCollectionAreaByDirection(Direction d){
         int stepX = d.getStepX(), stepZ = d.getStepZ();
-        double offZ = stepZ != 0 ? -0.3d * stepZ : 0.4 * stepX;
-        double offX = stepX != 0 ? 0.3d * stepX : -0.4 * stepZ;
+        double offX = stepX != 0 ? 0.25d * stepX : -0.25 * stepZ;
+        double offZ = stepZ != 0 ? -0.25d * stepZ : -0.25 * stepX;
         return new AABB(
-                -0.1875d + offX, 1d, -0.1875d + offZ,
-                0.8125d + offX, 1.2d, 0.8125d + offZ
+                offX + 0.1875d, 1d,  offZ + 0.1875d,
+                offX + 0.8125d, 1.25d, offZ + 0.8125d
         );
     }
     public AABB collectionAreaByDirection(Direction d){
@@ -120,69 +119,99 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
         };
     }
 
+    //yeah, sure it MIGHT be nice if this was properly saved to data and synced, but lowk i dont care enough.
+    // recipe progress is already kind of tracked via the fuel variable in the block,
+    // and all this means is a few ticks are lost if you log out. Womp.
+    private int recipeCounter = 0;
+    public LazyAccessor<RecipeHub.RecipeInstance> lazyRecipe =
+            new LazyAccessor<>(this::shittyFuckingJavaWorkaroundBecauseVariableAndSupplierDeclarationIsAPissyLittleBitch);
+    private RecipeHub.RecipeInstance shittyFuckingJavaWorkaroundBecauseVariableAndSupplierDeclarationIsAPissyLittleBitch(){
+        return RecipeHub.recipeFor(heldStack);
+    }
     public static void serverTick(ServerLevel level, BlockPos pos,
                                   BlockState state, HivekilnBlockEntity entity) {
-        if (!state.is(BirchBlocks.HIVEKILN) || !state.getValue(HivekilnBlock.OPEN)) return;
+        if (!state.is(BirchBlocks.HIVEKILN)) return;
 
-        //Do we need to recompute this??? Because it's not like the block pos can change...?
-        Direction d = state.getValue(HorizontalDirectionalBlock.FACING);
-        if (!d.equals(entity.lastEvaluatedFacing)){
-            entity.invalidateAllCollectionAccessors();
-            entity.lastEvaluatedFacing = d;
-        }
-        AABB collection = entity.collectionAreaByDirection(d);
-        List<Entity> inCollection = level.getEntities((Entity)null, collection,
-                (e) -> e instanceof ItemEntity);
-
-        if (inCollection.isEmpty()) return;
-        for (Entity value : inCollection){
-            ItemEntity itemEntity = (ItemEntity)value;
-            ItemStack stack = itemEntity.getItem();
-            RecipeHub.RecipeInstance recipe;
-            int burnTime;
-            if (entity.heldStack.isEmpty() && (recipe = RecipeHub.recipeFor(stack)) != null){
-                ItemStack toInsert = recipe.grabRecipeAmountIfPossible(stack);
-                if (toInsert != null) entity.updateItemStack(toInsert, level,
-                        itemEntity.getOwner() instanceof LivingEntity le ? le : null);
-                RandomSource random = level.getRandom();
-                level.playSound(null, pos, SoundEvents.DECORATED_POT_INSERT, SoundSource.BLOCKS,
-                        0.75f + ((random.nextFloat() - 0.5f) / 2f), 1.25f);
-                level.sendParticles(ParticleTypes.COMPOSTER,
-                        collection.minX + (collection.getXsize() / 2),
-                        collection.maxY + 0.1d,
-                        collection.minZ + (collection.getZsize() / 2),
-                        6,
-                        0.2d, 0.2d, 0.2d,
-                        0.3d);
+        if (state.getValue(HivekilnBlock.OPEN)){
+            //Do we need to recompute this??? Because it's not like the block pos can change...?
+            // [found out why this was set like this, it's so debug stick works.]
+            Direction d = state.getValue(HorizontalDirectionalBlock.FACING);
+            if (!d.equals(entity.lastEvaluatedFacing)) {
+                entity.invalidateAllCollectionAccessors();
+                entity.lastEvaluatedFacing = d;
             }
-            else if ((burnTime = itemEntity.getItem().getBurnTime(null, level.fuelValues())) > 0){
-                int itemFuelValue = burnTime / 100;
-                if (itemFuelValue > 0){
-                    int kilnFuel = state.getValue(HivekilnBlock.FUEL);
-                    if (kilnFuel == HivekilnBlock.MAX_FUEL){
-                        if (entity.heldStack != null) break;
-                        else continue;
+            AABB collection = entity.collectionAreaByDirection(d);
+            List<Entity> inCollection = level.getEntities((Entity) null, collection,
+                    (e) -> e instanceof ItemEntity);
+
+            if (inCollection.isEmpty()) return;
+            for (Entity value : inCollection) {
+                ItemEntity itemEntity = (ItemEntity) value;
+                ItemStack stack = itemEntity.getItem();
+                RecipeHub.RecipeInstance recipe;
+                int burnTime;
+                if (entity.heldStack.isEmpty() && (recipe = RecipeHub.recipeFor(stack)) != null) {
+                    ItemStack toInsert = recipe.grabRecipeAmountIfPossible(stack);
+                    if (toInsert != null) entity.updateItemStack(toInsert, level,
+                            itemEntity.getOwner() instanceof LivingEntity le ? le : null);
+                    RandomSource random = level.getRandom();
+                    level.playSound(null, pos, SoundEvents.DECORATED_POT_INSERT, SoundSource.BLOCKS,
+                            0.75f + ((random.nextFloat() - 0.5f) / 2f), 1.25f);
+                    level.sendParticles(ParticleTypes.COMPOSTER,
+                            collection.minX + (collection.getXsize() / 2),
+                            collection.maxY + 0.1d,
+                            collection.minZ + (collection.getZsize() / 2),
+                            6,
+                            0.2d, 0.2d, 0.2d,
+                            0.3d);
+                } else if ((burnTime = itemEntity.getItem().getBurnTime(null, level.fuelValues())) > 0) {
+                    int itemFuelValue = burnTime / 100;
+                    if (itemFuelValue > 0) {
+                        int kilnFuel = state.getValue(HivekilnBlock.FUEL);
+                        if (kilnFuel == HivekilnBlock.MAX_FUEL) {
+                            if (entity.heldStack != null) break;
+                            else continue;
+                        }
+                        int fuelDelta = HivekilnBlock.MAX_FUEL - kilnFuel;
+                        int maxAdditions = (fuelDelta / itemFuelValue);
+                        if (fuelDelta % itemFuelValue != 0) maxAdditions++;
+                        if (maxAdditions > 0) {
+                            int toShrink = Math.min(maxAdditions, stack.count());
+                            kilnFuel = Math.min(HivekilnBlock.MAX_FUEL, kilnFuel + (toShrink * itemFuelValue));
+                            stack.shrink(toShrink);
+                            level.setBlock(pos, state.setValue(HivekilnBlock.FUEL, kilnFuel), 3);
+                            RandomSource random = level.getRandom();
+                            level.playSound(null, pos, SoundEvents.DECORATED_POT_INSERT, SoundSource.BLOCKS,
+                                    0.75f + ((random.nextFloat() - 0.5f) / 2f), 0.75f);
+                            level.sendParticles(ParticleTypes.COMPOSTER,
+                                    collection.minX + (collection.getXsize() / 2),
+                                    collection.maxY + 0.1d,
+                                    collection.minZ + (collection.getZsize() / 2),
+                                    6,
+                                    0.2d, 0.2d, 0.2d,
+                                    0.3d);
+                            if (kilnFuel == HivekilnBlock.MAX_FUEL && entity.heldStack != null) break;
+                        }
                     }
-                    int fuelDelta = HivekilnBlock.MAX_FUEL - kilnFuel;
-                    int maxAdditions = (fuelDelta / itemFuelValue);
-                    if (fuelDelta % itemFuelValue != 0) maxAdditions++;
-                    if (maxAdditions > 0){
-                        int toShrink = Math.min(maxAdditions, stack.count());
-                        kilnFuel = Math.min(HivekilnBlock.MAX_FUEL, kilnFuel + (toShrink * itemFuelValue));
-                        stack.shrink(toShrink);
-                        level.setBlock(pos, state.setValue(HivekilnBlock.FUEL, kilnFuel), 3);
-                        RandomSource random = level.getRandom();
-                        level.playSound(null, pos, SoundEvents.DECORATED_POT_INSERT, SoundSource.BLOCKS,
-                                0.75f + ((random.nextFloat() - 0.5f) / 2f), 0.75f);
-                        level.sendParticles(ParticleTypes.COMPOSTER,
-                                collection.minX + (collection.getXsize() / 2),
-                                collection.maxY + 0.1d,
-                                collection.minZ + (collection.getZsize() / 2),
-                                6,
-                                0.2d, 0.2d, 0.2d,
-                                0.3d);
-                        if (kilnFuel == HivekilnBlock.MAX_FUEL && entity.heldStack != null) break;
+                }
+            }
+        }
+        else if (state.getValue(HivekilnBlock.LIT)){
+            RecipeHub.RecipeInstance recipe = entity.lazyRecipe.get();
+            if (recipe != null && ++entity.recipeCounter >= (recipe.duration / HivekilnBlock.MAX_FUEL)){
+                int curFuel = state.getValue(HivekilnBlock.FUEL);
+                if (--curFuel == 0){
+                    int curBurnt = state.getValue(HivekilnBlock.BURNT);
+                    if (curBurnt < HivekilnBlock.BURN_CHANCE_THRESHOLD
+                            || level.getRandom().nextDouble() <= HivekilnBlock.BURN_CHANCE){
+                        curBurnt++;
                     }
+                    HivekilnBlock.setKilnBurnStateAfterUse(level, state, pos, curBurnt);
+                    entity.updateItemStack(recipe.craftResult(entity.heldStack), level, null);
+                }
+                else {
+                    entity.recipeCounter = 0;
+                    level.setBlock(pos, state.setValue(HivekilnBlock.FUEL, curFuel), 2);
                 }
             }
         }
@@ -199,6 +228,8 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
 
     public void updateItemStack(ItemStack stack, ServerLevel level, @Nullable LivingEntity entity) {
         heldStack = stack;
+        recipeCounter = 0;
+        lazyRecipe.flagForRecompute();
         level.gameEvent(GameEvent.BLOCK_CHANGE, this.getBlockPos(), GameEvent.Context.of(entity, this.getBlockState()));
         setChanged();
         this.getLevel().sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), 3);
@@ -236,8 +267,11 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>("hivekiln", 0, event ->
-                event.setAndContinue(RawAnimation.begin().thenPlayAndHold(animateOpen ? "open" : "close"))
+        controllers.add(new AnimationController<>("hivekiln", 0, event -> {
+            if (getLevel().getBlockState(getBlockPos()).getValue(HivekilnBlock.BURNT) < HivekilnBlock.MAX_BURNT)
+                return event.setAndContinue(RawAnimation.begin().thenPlayAndHold(animateOpen ? "open" : "close"));
+            return PlayState.STOP;
+        }
         ));
     }
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -251,7 +285,8 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
             for (RecipeInstance r : RECIPES) if (r.validForRecipe(stack)) return true;
             return false;
         }
-        public static @Nullable RecipeInstance recipeFor(ItemStack stack){
+        public static @Nullable RecipeInstance recipeFor(@Nullable ItemStack stack){
+            if (stack == null || stack.isEmpty()) return null;
             for (RecipeInstance r : RECIPES) if (r.validForRecipe(stack)) return r;
             return null;
         }
@@ -313,13 +348,13 @@ public class HivekilnBlockEntity extends BlockEntity implements GeoBlockEntity {
         private static void registerNativeRecipes(RegisterRecipesEvent event){
             event.register(
                     () -> new ItemStack(Items.HONEYCOMB),
-                    600,
+                    96,
                     () -> new ItemStack(Items.GOLD_INGOT)
             );
             event.register(
                     () -> new ItemStack(Items.RAW_COPPER),
-                    600,
-                    () -> new ItemStack(Items.COPPER_BOOTS)
+                    96,
+                    () -> new ItemStack(Items.COPPER_INGOT)
             );
         }
     }
